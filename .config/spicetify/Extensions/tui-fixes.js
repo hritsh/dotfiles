@@ -17,10 +17,6 @@
     fill: var(--spice-accent-active);
     --encore-icon-fill: var(--spice-accent-active) !important;
 }
-/* lift the seek bar above it while it is showing */
-.main-nowPlayingBar-container:has(> .main-nowPlayingBar-nowPlayingBar ~ div) .playback-bar {
-    translate: 0 -28px !important;
-}
 `;
     function inject() {
         if (document.getElementById(ID)) return;
