@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""A short disk bar, where that space went, and a RAM bar. Disk free matches Finder."""
+
+import ctypes
+import os
+import plistlib
+import subprocess
+import sys
+from ctypes import POINTER, c_char_p, c_longlong, c_ulong, c_void_p
+
+BLOCKS = 16
+EMPTY = (42, 44, 58)
+MUTED = (158, 156, 146)
+# Roles from `diskutil apfs list`, grouped into something readable.
+PARTS = (
+    ("files", {"Data"}, (230, 195, 132)),
+    ("macos", {"System", "Preboot", "Recovery", "Update"}, (127, 180, 202)),
+    ("swap", {"VM"}, (176, 148, 196)),
+)
+
+
+def mix(a, b, t):
+    return tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3))
+
+
+def accent_for(free_ratio):
+    if free_ratio >= 0.35:
+        return (152, 187, 108)
+    if free_ratio >= 0.20:
+        return (127, 180, 202)
+    if free_ratio >= 0.12:
+        return (230, 195, 132)
+    if free_ratio >= 0.06:
+        return (255, 158, 59)
+    return (255, 93, 98)
+
+
+def fmt_bytes(n):
+    if n >= 1_000_000_000_000:
+        return f"{n / 1_000_000_000_000:.1f}", "TB"
+    return f"{n / 1_000_000_000:.1f}", "GB"
+
+
+def _objc():
+    lib = ctypes.cdll.LoadLibrary("/usr/lib/libobjc.dylib")
+    lib.objc_getClass.restype = c_void_p
+    lib.objc_getClass.argtypes = [c_char_p]
+    lib.sel_registerName.restype = c_void_p
+    lib.sel_registerName.argtypes = [c_char_p]
+    return lib
+
+
+def _msg(lib, restype, argtypes, obj, selector, *args):
+    lib.objc_msgSend.restype = restype
+    lib.objc_msgSend.argtypes = [c_void_p, c_void_p, *argtypes]
+    return lib.objc_msgSend(obj, lib.sel_registerName(selector.encode()), *args)
+
+
+def read_finder():
+    lib = _objc()
+    foundation = ctypes.cdll.LoadLibrary(
+        "/System/Library/Frameworks/Foundation.framework/Foundation"
+    )
+
+    def cls(name):
+        return lib.objc_getClass(name.encode())
+
+    path = _msg(lib, c_void_p, [c_char_p], cls("NSString"), "stringWithUTF8String:", b"/")
+    url = _msg(lib, c_void_p, [c_void_p], cls("NSURL"), "fileURLWithPath:", path)
+    key_names = (
+        "NSURLVolumeTotalCapacityKey",
+        "NSURLVolumeAvailableCapacityForImportantUsageKey",
+        "NSURLVolumeNameKey",
+    )
+    keys = [c_void_p.in_dll(foundation, name) for name in key_names]
+    array = _msg(
+        lib,
+        c_void_p,
+        [POINTER(c_void_p), c_ulong],
+        cls("NSArray"),
+        "arrayWithObjects:count:",
+        (c_void_p * len(keys))(*keys),
+        len(keys),
+    )
+    error = c_void_p()
+    values = _msg(
+        lib,
+        c_void_p,
+        [c_void_p, POINTER(c_void_p)],
+        url,
+        "resourceValuesForKeys:error:",
+        array,
+        ctypes.byref(error),
+    )
+    if not values:
+        raise RuntimeError("volume resource values missing")
+
+    def number(key):
+        obj = _msg(lib, c_void_p, [c_void_p], values, "objectForKey:", key)
+        if not obj:
+            raise RuntimeError("missing volume size")
+        return int(_msg(lib, c_longlong, [], obj, "longLongValue"))
+
+    name_obj = _msg(lib, c_void_p, [c_void_p], values, "objectForKey:", keys[2])
+    raw_name = _msg(lib, c_char_p, [], name_obj, "UTF8String") if name_obj else b""
+    name = (raw_name or b"Macintosh HD").decode() or "Macintosh HD"
+    return name, number(keys[0]), number(keys[1])
+
+
+def read_diskutil():
+    raw = subprocess.check_output(
+        ["diskutil", "info", "-plist", "/System/Volumes/Data"],
+        stderr=subprocess.DEVNULL,
+    )
+    info = plistlib.loads(raw)
+    name = str(info.get("VolumeName") or "Macintosh HD")
+    if name.endswith(" - Data"):
+        name = name[: -len(" - Data")]
+    return name, int(info["APFSContainerSize"]), int(info["APFSContainerFree"])
+
+
+def read_df():
+    out = subprocess.check_output(["df", "-k", "/System/Volumes/Data"], text=True)
+    parts = out.splitlines()[1].split()
+    used = int(parts[2]) * 1024
+    free = int(parts[3]) * 1024
+    return "Macintosh HD", used + free, free
+
+
+def read_space():
+    for reader in (read_finder, read_diskutil, read_df):
+        try:
+            name, total, free = reader()
+        except Exception:
+            continue
+        if total > 0 and free >= 0:
+            return name, total, min(free, total)
+    raise SystemExit("couldn't read disk space")
+
+
+def fg(color, text):
+    r, g, b = color
+    return f"\033[38;2;{r};{g};{b}m{text}\033[0m"
+
+
+def block(color):
+    r, g, b = color
+    return f"\033[48;2;{r};{g};{b}m  \033[0m"
+
+
+def read_parts():
+    raw = subprocess.check_output(["diskutil", "apfs", "list", "-plist"], stderr=subprocess.DEVNULL)
+    info = plistlib.loads(raw)
+    container = None
+    for candidate in info.get("Containers", []):
+        names = [volume.get("Name") for volume in candidate.get("Volumes", [])]
+        if "Macintosh HD - Data" in names:
+            container = candidate
+            break
+    if container is None:
+        return []
+    totals = {name: 0 for name, _roles, _color in PARTS}
+    roles_for = {role: name for name, roles, _color in PARTS for role in roles}
+    for volume in container.get("Volumes", []):
+        bucket = None
+        for role in volume.get("Roles") or []:
+            bucket = roles_for.get(role)
+            if bucket:
+                break
+        if bucket:
+            totals[bucket] += int(volume.get("CapacityInUse") or 0)
+    return [(name, totals[name], color) for name, _roles, color in PARTS if totals[name] >= 500_000_000]
+
+
+def bar(used_ratio, accent):
+    filled = int(round(used_ratio * BLOCKS))
+    if 0 < used_ratio < 1:
+        filled = min(max(filled, 1), BLOCKS - 1)
+    elif used_ratio >= 1:
+        filled = BLOCKS
+    else:
+        filled = 0
+    parts = []
+    for i in range(BLOCKS):
+        if i < filled:
+            t = i / max(filled - 1, 1)
+            color = mix(mix(accent, (20, 16, 24), 0.35), mix(accent, (255, 255, 255), 0.25), t)
+        else:
+            color = EMPTY
+        parts.append(block(color))
+    return "".join(parts)
+
+
+def read_ram():
+    """Activity Monitor's Memory Used: active + wired + compressor, not file cache."""
+    page_size = int(subprocess.check_output(["sysctl", "-n", "hw.pagesize"], text=True))
+    total = int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True))
+    raw = subprocess.check_output(["vm_stat"], text=True)
+    pages = {}
+    for line in raw.splitlines():
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        number = value.strip().rstrip(".")
+        if number.isdigit():
+            pages[key.strip().strip('"')] = int(number)
+    used_pages = (
+        pages.get("Pages active", 0)
+        + pages.get("Pages wired down", 0)
+        + pages.get("Pages occupied by compressor", 0)
+    )
+    return total, min(used_pages * page_size, total)
+
+
+def fmt_gib(n, whole=False):
+    gib = n / (1024 ** 3)
+    if whole and abs(gib - round(gib)) < 0.05:
+        return str(int(round(gib)))
+    return f"{gib:.1f}"
+
+
+def ram_color(used_ratio):
+    if used_ratio < 0.70:
+        return (127, 180, 202)
+    if used_ratio < 0.85:
+        return (230, 195, 132)
+    if used_ratio < 0.93:
+        return (255, 158, 59)
+    return (255, 93, 98)
+
+
+def part_line(name, nbytes, color, width, graphic):
+    size, unit = fmt_bytes(nbytes)
+    amount = f"{size:>6} {unit}"
+    if not graphic:
+        return f"{name.ljust(width)}  {amount}"
+    return block(color) + " " + fg(MUTED, name.ljust(width)) + "  " + fg(color, amount)
+
+
+def main():
+    _name, total, free = read_space()
+    try:
+        parts = read_parts()
+    except Exception:
+        parts = []
+    free_s, unit = fmt_bytes(free)
+    label = f"{free_s} {unit} free"
+    try:
+        ram_total, ram_used = read_ram()
+        ram_label = f"ram  {fmt_gib(ram_used)} / {fmt_gib(ram_total, whole=True)} GB"
+    except Exception:
+        ram_total, ram_used, ram_label = 0, 0, ""
+    graphic = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
+    width = max((len(name) for name, _nbytes, _color in parts), default=0)
+    if not graphic:
+        print(label)
+        if ram_label:
+            print(ram_label)
+        for name, nbytes, color in parts:
+            print(part_line(name, nbytes, color, width, False))
+        return
+    used_ratio = (total - free) / total if total else 0
+    accent = accent_for(free / total if total else 0)
+    print(bar(used_ratio, accent) + "  " + fg(accent, label))
+    if ram_total:
+        ram_ratio = ram_used / ram_total
+        color = ram_color(ram_ratio)
+        print(bar(ram_ratio, color) + "  " + fg(color, ram_label))
+    for name, nbytes, color in parts:
+        print(part_line(name, nbytes, color, width, True))
+
+
+if __name__ == "__main__":
+    main()

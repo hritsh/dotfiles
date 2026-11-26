@@ -12,6 +12,7 @@ My macOS setup. Tiling with yabai, a custom sketchybar, LazyVim, oh-my-zsh + p10
 | `.yabairc`, `.config/yabai` | yabai window manager |
 | `.config/zed` | Zed settings |
 | `.zshrc`, `.zprofile`, `.tmux.conf` | shell + tmux |
+| `cli-tools` | tiny pixel commands (`space` shows disk space left) |
 
 ## Install
 
