@@ -17,7 +17,7 @@ item_value() {
 rect() { # item -> "left right"
 	{ printf '{\n'; sketchybar --query "$1" | sed -n '/^[[:space:]]*"bounding_rects": {/,$p'; } |
 		jq -r '.bounding_rects["display-1"] | select(.origin[0] >= 0) |
-			"\(.origin[0] | floor) \(.origin[0] + .size[0] | floor)"'
+			"\(.origin[0] | floor) \(.origin[0] + .size[0] | floor)"' 2>/dev/null
 }
 
 # Spotify sits flush against the notch and grows left. Size it to the exact pixel
@@ -39,6 +39,13 @@ resize() {
 		gap=$(cat "$HOME/.cache/sketchybar/spotify-gap" 2>/dev/null)
 		limit=$((spaces_end + ${gap:-13}))
 	fi
+
+	# A Space or display switch with nothing moved needs no re-fit: skip the 10-40 bar calls below.
+	local key="$text|$spaces_end|$limit" cache="$HOME/.cache/sketchybar/spotify-fit"
+	if (( $# == 0 )) && [[ "$(cat "$cache" 2>/dev/null)" == "$key" ]]; then
+		return 0
+	fi
+	echo "$key" >"$cache"
 
 	# Whole text first; if it doesn't fit, step down from an estimate (7.7pt/char).
 	sketchybar --set "$NAME" label.width=dynamic label.max_chars=0 label.padding_left=0 \

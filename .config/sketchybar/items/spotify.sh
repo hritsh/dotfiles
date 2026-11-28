@@ -5,10 +5,11 @@ COLOR="$SPOTIFY"
 # `--add event spotify_change <notification>`: SketchyBar stacks another observer
 # for those on every --reload, so the script ran once per reload per track change.
 pkill -f "$PLUGIN_DIR/spotify-listener" 2>/dev/null
-if [[ ! -x "$PLUGIN_DIR/spotify-listener" ]]; then
+if [[ ! -x "$PLUGIN_DIR/spotify-listener" || "$PLUGIN_DIR/spotify_listener.swift" -nt "$PLUGIN_DIR/spotify-listener" ]]; then
 	swiftc -O "$PLUGIN_DIR/spotify_listener.swift" -o "$PLUGIN_DIR/spotify-listener"
 fi
-nohup "$PLUGIN_DIR/spotify-listener" >/dev/null 2>&1 &
+# It exits with the bar (its PID is passed in), so a crashed or quit bar leaves no orphan.
+nohup "$PLUGIN_DIR/spotify-listener" "$PPID" >/dev/null 2>&1 &
 disown
 
 # NOTCH_WIDTH (200) is wider than the real notch (185); background.padding_right=-7
