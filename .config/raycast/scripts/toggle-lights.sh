@@ -13,7 +13,7 @@
 action=toggle
 reply=$(ssh -o ConnectTimeout=3 -o BatchMode=yes air "echo '{\"action\": \"$action\"}' | nc -w 15 127.0.0.1 47321" 2>/dev/null)
 if [[ "$reply" == ok ]]; then
-	power=$(ssh -o ConnectTimeout=3 air "python3 -c 'import json;print(json.load(open(\"/Users/hritish/led-lights/lights-config.json\"))[\"power\"])'" 2>/dev/null)
+	power=$(ssh -o ConnectTimeout=3 -o BatchMode=yes air "python3 -c 'import json;print(json.load(open(\"/Users/hritish/led-lights/lights-config.json\"))[\"power\"])'" 2>/dev/null)
 	[[ "$power" == True ]] && echo "Lights on" || echo "Lights off"
 	exit 0
 fi

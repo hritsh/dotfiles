@@ -12,7 +12,7 @@
 
 reply=$(ssh -o ConnectTimeout=3 -o BatchMode=yes air "echo '{\"action\": \"red_orange\"}' | nc -w 15 127.0.0.1 47321" 2>/dev/null)
 if [[ "$reply" == ok ]]; then
-	color=$(ssh -o ConnectTimeout=3 air "python3 -c 'import json;print(json.load(open(\"/Users/hritish/led-lights/lights-config.json\"))[\"color\"])'" 2>/dev/null)
+	color=$(ssh -o ConnectTimeout=3 -o BatchMode=yes air "python3 -c 'import json;print(json.load(open(\"/Users/hritish/led-lights/lights-config.json\"))[\"color\"])'" 2>/dev/null)
 	echo "Lights ${color:-switched}"
 	exit 0
 fi
