@@ -12,7 +12,12 @@ notification_counter_update() {
   local beeper_count=$(get_dock_badge com.automattic.beeper.desktop)
   local beeper_count_clean=${beeper_count//,/}
   local ticktick_count=$(get_ticktick_count)
-  local mail_count=$(get_dock_badge com.deanoss.comail)
+  # Whichever mail client is running and showing a badge (trying a few).
+  local mail_count="" app
+  for app in com.flectar.mail com.deanoss.comail com.apple.mail; do
+    mail_count=$(get_dock_badge "$app")
+    [[ -n "$mail_count" ]] && break
+  done
   local mail_count_clean=${mail_count//,/}
 
   local label=""

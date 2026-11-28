@@ -4,7 +4,7 @@ COLOR="$CYAN"
 
 sketchybar --add item battery right \
 	--set battery \
-	update_freq=3 \
+	update_freq=20 \
 	icon.color="$COLOR" \
 	icon.padding_left=10 \
 	icon.background.image="$ITEM_DIR/../icons/amphetamine-active.png" \

@@ -2,7 +2,7 @@
 
 sketchybar --add item notification_counter right \
   --set notification_counter \
-  update_freq=5 \
+  update_freq=20 \
   label.font="$FONT:Regular:15.5" \
   background.padding_left=10 \
   background.padding_right=3 \
