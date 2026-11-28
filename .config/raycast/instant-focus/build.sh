@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build instant-focus and instant-follow against InstantSpaceSwitcher's C library (MIT).
+# Build instant-focus, instant-follow and instant-space against InstantSpaceSwitcher's C library (MIT).
 set -e
 dir="${0%/*}"
 iss="$HOME/src/InstantSpaceSwitcher"
@@ -16,3 +16,4 @@ build() { # main.swift output
 build instant-focus.swift "$HOME/.cache/raycast/instant-focus"
 # Fixed path: macOS ties the Accessibility grant to it.
 build instant-follow.swift "$HOME/.local/bin/instant-follow"
+build instant-space.swift "$HOME/.local/bin/instant-space"
