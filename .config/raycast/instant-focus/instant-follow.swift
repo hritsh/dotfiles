@@ -9,13 +9,32 @@ let cid = CGSMainConnectionID()
 // Accessibility is needed to post the swipe; ask once, then keep checking per event.
 _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
 
-let observer = NSWorkspace.shared.notificationCenter.addObserver(
+// Swiping to a Space (an empty one especially) makes macOS hand focus to some app,
+// often Finder. That isn't a switch to that app, so following it would bounce
+// straight back. Skip activations that land with or just after a Space change.
+var knownSpaces = currentSpaces(cid)
+var lastSpaceChange = Date.distantPast
+let center = NSWorkspace.shared.notificationCenter
+let spaceObserver = center.addObserver(
+    forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+) { _ in
+    knownSpaces = currentSpaces(cid)
+    lastSpaceChange = Date()
+}
+
+let observer = center.addObserver(
     forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
 ) { note in
-    guard AXIsProcessTrusted(),
+    let spaces = currentSpaces(cid)
+    let swiped = spaces != knownSpaces || Date().timeIntervalSince(lastSpaceChange) < 0.5
+    knownSpaces = spaces
+    guard !swiped, AXIsProcessTrusted(),
           let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
           app.activationPolicy == .regular,
           case .elsewhere(let place) = locate(app.processIdentifier, cid) else { return }
     jump(to: place, cid)
+    // Our own jump isn't a swipe; don't let it mask the next Cmd-Tab.
+    knownSpaces = currentSpaces(cid)
+    lastSpaceChange = .distantPast
 }
 RunLoop.main.run()
