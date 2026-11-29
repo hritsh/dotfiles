@@ -20,3 +20,5 @@ else
 	args+=(--bar display=main)
 fi
 sketchybar "${args[@]}"
+
+"${0%/*}/notif_sharing.sh"
