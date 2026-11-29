@@ -57,13 +57,13 @@ for provider in claude codex; do
 	done
 done
 
-# The extra display (Sidecar iPad) has room on its bar for the popup's bars
+# The Sidecar iPad has room on its bar for the popup's bars
 # inline: one pill per provider, drawn by session_inline.sh via the watcher.
 for provider in codex claude; do
 	color="$CYAN"
 	[[ "$provider" == claude ]] && color="$ORANGE"
 	sketchybar --add item "session_limits.$provider.inline" right \
-		--set "session_limits.$provider.inline" display=2 \
+		--set "session_limits.$provider.inline" display=2 drawing=off \
 			icon.drawing=off \
 			label="" label.width=396 label.padding_left=0 label.padding_right=0 \
 			label.background.drawing=on label.background.image.scale=0.5 label.background.image.drawing=on \
@@ -72,6 +72,12 @@ for provider in codex claude; do
 			background.color="$BAR_COLOR" background.drawing=on padding_left=4 padding_right=4 \
 			click_script="$PLUGIN_DIR/session_click.sh"
 done
+
+# Display numbers shift when other screens (AirPlay, monitors) connect, so find
+# the iPad by name whenever the displays change.
+sketchybar --add item session_limits.ipad left \
+	--set session_limits.ipad drawing=off updates=on script="$PLUGIN_DIR/ipad_display.sh" \
+	--subscribe session_limits.ipad display_change
 
 # Watch T3's cache and only wake the countdown once a minute.
 watcher="$HOME/.cache/sketchybar/session-limits-watcher"

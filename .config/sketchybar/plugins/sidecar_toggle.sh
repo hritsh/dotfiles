@@ -5,7 +5,7 @@
 launcher="$HOME/.local/bin/SidecarLauncher"
 device="iPad"
 [[ -x "$launcher" ]] || exit 0
-if system_profiler SPDisplaysDataType 2>/dev/null | grep -q "Sidecar Display"; then
+if "$HOME/.cache/sketchybar/sidecar-display" >/dev/null 2>&1 || system_profiler SPDisplaysDataType 2>/dev/null | grep -q "Sidecar Display"; then
 	sketchybar --set wattage label="iPad off…"
 	"$launcher" disconnect "$device" >/dev/null 2>&1
 else

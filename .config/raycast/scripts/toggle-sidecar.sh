@@ -13,7 +13,7 @@
 launcher="$HOME/.local/bin/SidecarLauncher"
 device="iPad"
 [[ -x "$launcher" ]] || { echo "SidecarLauncher not found"; exit 1; }
-if system_profiler SPDisplaysDataType 2>/dev/null | grep -q "Sidecar Display"; then
+if "$HOME/.cache/sketchybar/sidecar-display" >/dev/null 2>&1 || system_profiler SPDisplaysDataType 2>/dev/null | grep -q "Sidecar Display"; then
 	"$launcher" disconnect "$device" >/dev/null 2>&1 && echo "iPad disconnected" || { echo "Couldn't disconnect iPad"; exit 1; }
 else
 	"$launcher" connect "$device" >/dev/null 2>&1 && echo "iPad connected" || { echo "No iPad found"; exit 1; }
