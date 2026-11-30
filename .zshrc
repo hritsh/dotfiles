@@ -193,3 +193,20 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 export PATH=/opt/homebrew/opt/mysql-client/bin:$PATH
+
+# HY300 projector keyboard and MacBook Air speaker volume.
+alias remote='"$HOME/.local/bin/hy300-remote-tui"'
+alias remote-gui='adb connect 10.2.88.35:5555 && adb -s 10.2.88.35:5555 push "$HOME/.local/share/hy300-remote/picture-brightness.jar" /data/local/tmp/hy300-picture-brightness.jar >/dev/null && HY300_BRIGHTNESS=$(adb -s 10.2.88.35:5555 shell "CLASSPATH=/data/local/tmp/hy300-picture-brightness.jar:/system/framework/com.softwinner.tv.jar app_process / Hy300Brightness") && local_route=$("$HOME/.local/bin/projector-audio-output" status || true) && HY300_BRIGHTNESS="$HY300_BRIGHTNESS" HY300_AUDIO_OUTPUT="$local_route" HY300_OUTPUT_VOLUME=$("$HOME/.local/bin/projector-audio-output" volume "$local_route" get || true) SCRCPY_ICON_DIR="$HOME/.local/share/hy300-remote" SCRCPY_SERVER_PATH="$HOME/.local/share/hy300-remote/scrcpy-server" "$HOME/.local/bin/hy300-scrcpy" -s 10.2.88.35:5555 --no-video --no-audio --keyboard=uhid --mouse=uhid --window-width=300 --window-height=720 --window-title="HY300 Keyboard"'
+
+alias projector-airplay='"$HOME/.local/bin/projector-airplay"'
+
+air-volume() {
+  if (( $# == 0 )); then
+    ssh air 'osascript -e "output volume of (get volume settings)"'
+  elif (( $# == 1 )) && [[ $1 =~ '^(100|[0-9]{1,2})$' ]]; then
+    ssh air "osascript -e 'set volume output volume $1' -e 'output volume of (get volume settings)'"
+  else
+    print -u2 'Usage: air-volume [0-100]'
+    return 2
+  fi
+}
