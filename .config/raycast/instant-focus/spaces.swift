@@ -4,6 +4,7 @@ import AppKit
 
 @_silgen_name("CGSMainConnectionID") func CGSMainConnectionID() -> Int32
 @_silgen_name("CGSCopyManagedDisplaySpaces") func CGSCopyManagedDisplaySpaces(_ cid: Int32) -> CFArray
+@_silgen_name("SLSWindowIsOrderedIn") func SLSWindowIsOrderedIn(_ cid: Int32, _ wid: UInt32, _ out: UnsafeMutablePointer<UInt8>) -> Int32
 @_silgen_name("CGSCopySpacesForWindows") func CGSCopySpacesForWindows(_ cid: Int32, _ mask: Int32, _ windows: CFArray) -> CFArray?
 
 struct Place { let space: UInt64; let display: String; let index: Int; let current: Bool }
@@ -38,6 +39,9 @@ func locate(_ pid: pid_t, _ cid: Int32) -> Where {
             return (b["Width"] ?? 0) > 60 && (b["Height"] ?? 0) > 60
         }
         .compactMap { $0[kCGWindowNumber as String] as? UInt32 }
+        // Skip windows that are hidden but still assigned to a Space (closed
+        // settings windows and the like), or they'd pull us to the wrong Space.
+        .filter { var shown: UInt8 = 0; _ = SLSWindowIsOrderedIn(cid, $0, &shown); return shown != 0 }
     var target: Place?
     for window in windows {
         let found = (CGSCopySpacesForWindows(cid, 7, [window] as CFArray) as? [UInt64] ?? []).compactMap { places[$0] }

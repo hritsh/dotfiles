@@ -11,7 +11,8 @@ build() { # main.swift output
 	mkdir -p "${2%/*}" "$tmp/$1"
 	cp "$dir/$1" "$tmp/$1/main.swift" # top-level code must live in main.swift
 	swiftc -O "$tmp/$1/main.swift" "$dir/spaces.swift" "$tmp"/*.o -import-objc-header "$iss/Sources/ISS/include/ISS.h" \
-		-framework ApplicationServices -framework IOKit -o "$2"
+		-framework ApplicationServices -framework IOKit \
+		-F /System/Library/PrivateFrameworks -framework SkyLight -o "$2"
 	# A certificate signature keeps the Accessibility grant across rebuilds; ad hoc ties it to one build.
 	if security find-identity -p codesigning | grep -q "PopChat Local Signing"; then
 		codesign -f -s "PopChat Local Signing" -i "local.${1%.swift}" "$2"
