@@ -14,6 +14,7 @@ _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDict
 // straight back. Skip activations that land with or just after a Space change.
 var knownSpaces = currentSpaces(cid)
 var lastSpaceChange = Date.distantPast
+var focusing = false
 let center = NSWorkspace.shared.notificationCenter
 let spaceObserver = center.addObserver(
     forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
@@ -28,7 +29,7 @@ let observer = center.addObserver(
     let spaces = currentSpaces(cid)
     let swiped = spaces != knownSpaces || Date().timeIntervalSince(lastSpaceChange) < 0.5
     knownSpaces = spaces
-    guard !swiped, AXIsProcessTrusted(),
+    guard !focusing, !swiped, AXIsProcessTrusted(),
           let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
           app.activationPolicy == .regular,
           case .elsewhere(let place) = locate(app.processIdentifier, cid) else { return }
@@ -37,4 +38,14 @@ let observer = center.addObserver(
     knownSpaces = currentSpaces(cid)
     lastSpaceChange = .distantPast
 }
-RunLoop.main.run()
+startFocusServer { name in
+    focusing = true
+    defer {
+        focusing = false
+        knownSpaces = currentSpaces(cid)
+    }
+    focus(name)
+}
+withExtendedLifetime((spaceObserver, observer)) {
+    RunLoop.main.run()
+}

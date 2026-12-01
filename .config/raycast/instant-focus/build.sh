@@ -10,7 +10,7 @@ for c in ISS event_serialize; do clang -O2 -c "$iss/Sources/ISS/$c.c" -I "$iss/S
 build() { # main.swift output
 	mkdir -p "${2%/*}" "$tmp/$1"
 	cp "$dir/$1" "$tmp/$1/main.swift" # top-level code must live in main.swift
-	swiftc -O "$tmp/$1/main.swift" "$dir/spaces.swift" "$tmp"/*.o -import-objc-header "$iss/Sources/ISS/include/ISS.h" \
+	swiftc -O "$tmp/$1/main.swift" "$dir/spaces.swift" "$dir/focus.swift" "$dir/focus-server.swift" "$tmp"/*.o -import-objc-header "$iss/Sources/ISS/include/ISS.h" \
 		-framework ApplicationServices -framework IOKit \
 		-F /System/Library/PrivateFrameworks -framework SkyLight -o "$2"
 	# A certificate signature keeps the Accessibility grant across rebuilds; ad hoc ties it to one build.
