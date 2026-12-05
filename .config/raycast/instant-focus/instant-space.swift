@@ -8,8 +8,9 @@ var count = 0
 for display in CGSCopyManagedDisplaySpaces(cid) as? [[String: Any]] ?? [] {
     let uuid = display["Display Identifier"] as? String ?? ""
     let current = (display["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? UInt64
-    let spaces = (display["Spaces"] as? [[String: Any]] ?? []).filter { ($0["type"] as? Int) == 0 }
-    for (i, space) in spaces.enumerated() {
+    // N counts desktops; the switcher's index counts full-screen Spaces too.
+    for (i, space) in (display["Spaces"] as? [[String: Any]] ?? []).enumerated() {
+        guard (space["type"] as? Int) == 0 else { continue }
         count += 1
         guard count == n, let id = space["ManagedSpaceID"] as? UInt64 else { continue }
         if id == current { exit(0) }
